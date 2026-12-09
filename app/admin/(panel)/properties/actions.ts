@@ -4,11 +4,12 @@ import { EVENT_BRANDS } from "@/lib/events";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db/db";
-import { amenities, infoItems, outlets, properties, rooms } from "@/lib/db/schema";
+import { amenities, infoItems, outlets, properties, rooms, guideListings } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/current";
 import { audit } from "@/lib/audit";
 import { moveInList, propertyFor } from "@/lib/admin/access";
 import { back, bool, emails, imageUrl, int, isTime, opt, slugify, str } from "@/lib/admin/form";
+import { getGuideOutlets } from "@/lib/compendium";
 
 const RESERVED_SLUGS = new Set(["admin", "media", "r", "s", "api", "_next"]);
 
@@ -180,19 +181,22 @@ export async function createOutlet(form: FormData) {
   back(`/admin/outlets/${o.id}`, `${name} created. Add its details and hours, then tick "Show to guests".`);
 }
 
+/**
+ * Moves a restaurant up or down in this guide's Dining list, which also holds the other live
+ * properties' restaurants. Saves the whole order, so new outlets slot in at the end.
+ */
 export async function moveOutlet(form: FormData) {
   const propertyId = int(form, "propertyId")!;
   await propertyFor(propertyId);
   const db = getDb();
-  const siblings = await db
-    .select({ id: outlets.id })
-    .from(outlets)
-    .where(eq(outlets.propertyId, propertyId))
-    .orderBy(asc(outlets.sortOrder), asc(outlets.id));
+  const list = await getGuideOutlets(propertyId, { includeHidden: true });
   const id = int(form, "id")!;
-  if (siblings.some((s) => s.id === id)) {
-    await moveInList(siblings, id, str(form, "intent") === "up" ? "up" : "down", (rowId, n) =>
-      db.update(outlets).set({ sortOrder: n }).where(eq(outlets.id, rowId)),
+  if (list.some((o) => o.id === id)) {
+    await moveInList(list, id, str(form, "intent") === "up" ? "up" : "down", (outletId, n) =>
+      db
+        .insert(guideListings)
+        .values({ propertyId, outletId, sortOrder: n })
+        .onConflictDoUpdate({ target: [guideListings.propertyId, guideListings.outletId], set: { sortOrder: n } }),
     );
   }
   back(`/admin/properties/${propertyId}/outlets`, "Order updated.");

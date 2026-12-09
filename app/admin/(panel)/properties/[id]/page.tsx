@@ -157,7 +157,7 @@ export default async function PropertyDetails({ params, searchParams }: Props) {
             <input type="checkbox" name="showInOtherGuides" defaultChecked={p.showInOtherGuides} className="mt-0.5 h-4 w-4 accent-brand" />
             <span>
               List its restaurants in the other Tamarind guides
-              <span className="hint">Shown under “Also from Tamarind” on the other properties&apos; home and Dining pages, while this property is shown to guests.</span>
+              <span className="hint">They appear in the other properties&apos; Dining lists, in the order each property sets on its Dining tab, while this property is shown to guests.</span>
             </span>
           </label>
           <label className="block sm:col-span-2">

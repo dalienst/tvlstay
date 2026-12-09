@@ -2,18 +2,17 @@ import Image from "next/image";
 import { isExternal } from "@/lib/format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getOutletMenus, getOutlets, getProperty } from "@/lib/compendium";
+import { getGuideOutlets, getOutletMenus, getProperty } from "@/lib/compendium";
 import { HoursList } from "@/components/HoursList";
 import { OpenBadge } from "@/components/OpenBadge";
 import { Icon } from "@/components/Icon";
-import { SisterOutlets } from "@/components/SisterOutlets";
 
 export const metadata = { title: "Dining" };
 
 export default async function Dining({ params }: { params: Promise<{ property: string }> }) {
   const property = await getProperty((await params).property);
   if (!property) notFound();
-  const outlets = await getOutlets(property.id);
+  const outlets = await getGuideOutlets(property.id);
   const withMenus = await Promise.all(outlets.map(async (o) => ({ ...o, menus: await getOutletMenus(o.id) })));
 
   return (
@@ -30,6 +29,12 @@ export default async function Dining({ params }: { params: Promise<{ property: s
             )}
             <div className="px-4 py-4">
               <h2 className="font-serif text-2xl">{o.name}</h2>
+              {!o.isOwn && (
+                <p className="text-sm text-stone-500">
+                  {o.property.name}
+                  {o.location ? ` · ${o.location}` : ""}
+                </p>
+              )}
               <div className="mt-2">
                 <OpenBadge hours={o.hours} />
               </div>
@@ -43,7 +48,7 @@ export default async function Dining({ params }: { params: Promise<{ property: s
                 {o.menus.map((m) => (
                   <Link
                     key={m.id}
-                    href={`/${property.slug}/dining/${o.slug}/${m.slug}`}
+                    href={`/${o.property.slug}/dining/${o.slug}/${m.slug}`}
                     className="inline-flex items-center gap-1 rounded-full border border-brand/25 bg-brand-soft px-3.5 py-2 text-sm font-medium text-brand hover:bg-brand hover:text-white"
                   >
                     {m.name}
@@ -55,7 +60,6 @@ export default async function Dining({ params }: { params: Promise<{ property: s
           </li>
         ))}
       </ul>
-      <SisterOutlets propertyId={property.id} className="mt-8" />
     </main>
   );
 }

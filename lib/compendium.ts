@@ -14,6 +14,7 @@ import {
   menus,
   openingHours,
   spots,
+  guideListings,
   outlets,
   properties,
   rooms,
@@ -189,14 +190,34 @@ export async function getGuestRequests(propertyId: number, ids: number[]) {
     .orderBy(desc(guestRequests.createdAt));
 }
 
-/** Restaurants at the group's other live properties, for "Also from Tamarind". */
-export async function getSisterOutlets(propertyId: number) {
+/**
+ * Every restaurant this guide lists, in one ranked list: its own published outlets plus those of
+ * the group's other live properties (unless a property opts out in Details). Staff set the order
+ * on the property's Dining tab; anything not ranked yet follows, own outlets first.
+ */
+export async function getGuideOutlets(propertyId: number, opts: { includeHidden?: boolean } = {}) {
   const db = getDb();
+  const [home] = await db.select().from(properties).where(eq(properties.id, propertyId));
+  if (!home) return [];
   const others = await db
     .select()
     .from(properties)
     .where(and(eq(properties.isPublished, true), eq(properties.showInOtherGuides, true), ne(properties.id, propertyId)))
     .orderBy(asc(properties.sortOrder), asc(properties.name));
-  const rows = await Promise.all(others.map(async (p) => (await getOutlets(p.id)).map((o) => ({ ...o, property: p }))));
-  return rows.flat();
+  const own = opts.includeHidden ? await getAllOutlets(propertyId) : await getOutlets(propertyId);
+  const theirs = (await Promise.all(others.map(async (p) => (await getOutlets(p.id)).map((o) => ({ ...o, property: p, isOwn: false }))))).flat();
+  const list = [...own.map((o) => ({ ...o, property: home, isOwn: true })), ...theirs];
+  const ranks = await db.select().from(guideListings).where(eq(guideListings.propertyId, propertyId));
+  const rank = new Map(ranks.map((r) => [r.outletId, r.sortOrder]));
+  return list
+    .map((o, i) => ({ o, key: rank.get(o.id) ?? 100_000 + i }))
+    .sort((a, b) => a.key - b.key)
+    .map((x) => x.o);
+}
+
+/** All of a property's outlets, hidden ones too (for the admin's ranking list). */
+async function getAllOutlets(propertyId: number) {
+  const db = getDb();
+  const rows = await db.select().from(outlets).where(eq(outlets.propertyId, propertyId)).orderBy(asc(outlets.sortOrder), asc(outlets.name));
+  return rows.map((o) => ({ ...o, hours: [] as (typeof openingHours.$inferSelect)[] }));
 }

@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
-import { getDb } from "@/lib/db/db";
-import { outlets } from "@/lib/db/schema";
+import { getGuideOutlets } from "@/lib/compendium";
 import { propertyFor } from "@/lib/admin/access";
 import { first } from "@/lib/admin/form";
 import { OUTLET_KINDS, kindLabel } from "@/lib/admin/kinds";
@@ -21,11 +19,7 @@ export default async function Outlets({
 }) {
   const { property } = await propertyFor(Number((await params).id));
   const sp = await searchParams;
-  const rows = await getDb()
-    .select()
-    .from(outlets)
-    .where(eq(outlets.propertyId, property.id))
-    .orderBy(asc(outlets.sortOrder), asc(outlets.id));
+  const rows = await getGuideOutlets(property.id, { includeHidden: true });
 
   return (
     <div className="max-w-3xl">
@@ -38,6 +32,11 @@ export default async function Outlets({
         </a>
         .
       </p>
+      <p className="mb-4 text-sm text-stone-500">
+        The list below is also the <b>order guests see</b> on the home page and under Dining: use ↑ ↓ to rank them. It includes the
+        restaurants of the other Tamarind properties that are live (marked with their name), so guests see them all in one list. To leave a
+        property&apos;s restaurants out of the other guides, untick “List its restaurants in the other Tamarind guides” in its Details.
+      </p>
       <Flash msg={first(sp.msg)} err={first(sp.err)} />
       <ul className="panel divide-y divide-stone-100">
         {rows.map((o) => (
@@ -49,11 +48,16 @@ export default async function Outlets({
               <span className="h-12 w-16 rounded-md bg-stone-100" />
             )}
             <div className="min-w-0 flex-1">
-              <Link href={`/admin/outlets/${o.id}`} className="font-medium hover:text-brand">
-                {o.name}
-              </Link>
+              {o.isOwn ? (
+                <Link href={`/admin/outlets/${o.id}`} className="font-medium hover:text-brand">
+                  {o.name}
+                </Link>
+              ) : (
+                <span className="font-medium">{o.name}</span>
+              )}
               <p className="text-xs text-stone-500">
                 {kindLabel(o.kind)}
+                {!o.isOwn && <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-stone-600">{o.property.name}</span>}
                 {!o.isPublished && <span className="ml-2 font-semibold text-amber-800">Hidden</span>}
               </p>
             </div>
@@ -67,9 +71,13 @@ export default async function Outlets({
                 ↓
               </SubmitButton>
             </form>
-            <Link href={`/admin/outlets/${o.id}`} className="btn btn-sm">
-              Edit
-            </Link>
+            {o.isOwn ? (
+              <Link href={`/admin/outlets/${o.id}`} className="btn btn-sm">
+                Edit
+              </Link>
+            ) : (
+              <span className="w-[3.25rem]" />
+            )}
           </li>
         ))}
         {rows.length === 0 && <li className="px-4 py-6 text-sm text-stone-500">Nothing yet.</li>}

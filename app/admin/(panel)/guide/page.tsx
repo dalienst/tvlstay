@@ -159,13 +159,14 @@ const TASKS: Task[] = [
     ),
   },
   {
-    q: "Show another property's restaurants in this guide",
+    q: "Change the order of restaurants, or show another property's",
     roles: ADMINS,
     a: (
       <>
-        Restaurants of every live property appear under <b>Also from Tamarind</b> in the other properties&apos; guides (for example Tamarind
-        Restaurant in the Village guide). To leave a property out, untick “List its restaurants in the other Tamarind guides” in its{" "}
-        <b>Details</b>.
+        A guide lists its own restaurants and those of every other live Tamarind property together (for example Tamarind Restaurant in the
+        Village guide, marked with its property&apos;s name). Open the property&apos;s <b>Dining</b> tab and use ↑ ↓ to rank them: that&apos;s
+        the order guests see on the home page and under Dining. Each guide has its own order. To leave a property&apos;s restaurants out of
+        the other guides, untick “List its restaurants in the other Tamarind guides” in its <b>Details</b>.
       </>
     ),
   },

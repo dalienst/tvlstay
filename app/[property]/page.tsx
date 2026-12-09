@@ -2,13 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getAmenities, getFacilities, getOutlets, getProperty } from "@/lib/compendium";
+import { getAmenities, getFacilities, getGuideOutlets, getProperty } from "@/lib/compendium";
 import { formatTime } from "@/lib/time";
 import { isExternal, telHref, whatsappHref } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { OpenBadge } from "@/components/OpenBadge";
 import { Video } from "@/components/Embeds";
-import { SisterOutlets } from "@/components/SisterOutlets";
 import { WhatsOn } from "@/components/WhatsOn";
 
 type Props = { params: Promise<{ property: string }> };
@@ -21,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PropertyHome({ params }: Props) {
   const property = await getProperty((await params).property);
   if (!property) notFound();
-  const [outlets, facilityList, amenityList] = await Promise.all([getOutlets(property.id), getFacilities(property.id), getAmenities(property.id)]);
+  const [outlets, facilityList, amenityList] = await Promise.all([getGuideOutlets(property.id), getFacilities(property.id), getAmenities(property.id)]);
   const base = `/${property.slug}`;
 
   const facts = [
@@ -77,7 +76,7 @@ export default async function PropertyHome({ params }: Props) {
           <ul className="mt-3 space-y-3 px-4">
             {outlets.map((o) => (
               <li key={o.id}>
-                <Link href={`${base}/dining/${o.slug}`} className="card flex overflow-hidden hover:border-brand/40">
+                <Link href={`/${o.property.slug}/dining/${o.slug}`} className="card flex overflow-hidden hover:border-brand/40">
                   {o.imageUrl && (
                     <div className="relative w-28 shrink-0">
                       <Image src={o.imageUrl} unoptimized={isExternal(o.imageUrl)} alt="" fill sizes="112px" className="object-cover" />
@@ -85,6 +84,7 @@ export default async function PropertyHome({ params }: Props) {
                   )}
                   <div className="min-w-0 flex-1 px-4 py-3.5">
                     <h3 className="font-serif text-lg">{o.name}</h3>
+                    {!o.isOwn && <p className="text-xs text-stone-500">{o.property.name}</p>}
                     <div className="mt-1.5">
                       <OpenBadge hours={o.hours} />
                     </div>
@@ -100,8 +100,6 @@ export default async function PropertyHome({ params }: Props) {
       )}
 
       <WhatsOn brand={property.eventsBrand} className="px-4 pt-8" />
-
-      <SisterOutlets propertyId={property.id} className="px-4 pt-8" />
 
       {facilityList.length > 0 && (
         <section className="pt-8">

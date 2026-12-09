@@ -13,7 +13,7 @@
 // Prices are optional: Tamarind Mombasa handwrites its prices, and the
 // guest pages simply leave a blank price out.
 // ============================================================
-import {
+import { primaryKey,
   boolean,
   customType,
   date,
@@ -62,7 +62,7 @@ export const properties = pgTable(
     reviewUrl: text("review_url"),
     /** Guests can request services and report problems from the guide. Off until staff watch the Requests inbox. */
     requestsEnabled: boolean("requests_enabled").notNull().default(false),
-    /** List this property's restaurants under "Also from Tamarind" in the other properties' guides (only while it's live). */
+    /** List this property's restaurants in the other properties' Dining lists (only while it's live). */
     showInOtherGuides: boolean("show_in_other_guides").notNull().default(true),
     /** Which unit's events to show under "What's on", as the Tamarind website names it (e.g. tamarind_village). */
     eventsBrand: text("events_brand"),
@@ -496,3 +496,23 @@ export const pushSubscriptions = pgTable(
   },
   (t) => [uniqueIndex("push_subscriptions_endpoint_idx").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
 );
+
+/**
+ * The order restaurants are listed in each property's guide (home page and Dining). A guide lists
+ * its own outlets and those of the group's other live properties together, in one list.
+ * Outlets without a row here come after the ranked ones, in their default order.
+ */
+export const guideListings = pgTable(
+  "guide_listings",
+  {
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => properties.id, { onDelete: "cascade" }),
+    outletId: integer("outlet_id")
+      .notNull()
+      .references(() => outlets.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.propertyId, t.outletId] })],
+);
+
